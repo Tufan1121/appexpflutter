@@ -68,7 +68,9 @@ class GaleriaDataSourceImpl implements GaleriaDataSource {
             },
           ));
       final List<dynamic> jsonList = result.data;
+      // Sin coincidencias el servidor manda [{"galeria": "No hay resultados"}]
       final galeria = jsonList
+          .where((json) => json is Map && json['descripcio'] != null)
           .map(
             (json) => GaleriaModel.fromJson(json),
           )

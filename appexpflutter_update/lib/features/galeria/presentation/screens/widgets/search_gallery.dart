@@ -1,3 +1,5 @@
+import 'package:appexpflutter_update/features/galeria/presentation/blocs/filtros_galeria/filtros_galeria_cubit.dart';
+import 'package:appexpflutter_update/features/galeria/presentation/blocs/filtros_galeria/indice_filtros.dart';
 import 'package:appexpflutter_update/features/galeria/presentation/blocs/galeria/galeria_bloc.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -20,6 +22,27 @@ class SearchGallery extends HookWidget {
       });
       return null;
     }, [controller]);
+
+    // Lo escrito con características ("lisos", "floral rojo") se busca en la
+    // app sobre la lista completa; lo demás lo sigue buscando el servidor
+    // por nombre de colección.
+    void buscar(String value) {
+      final texto = value.trim();
+      final bloc = context.read<GaleriaBloc>();
+      final filtros = context.read<FiltrosGaleriaCubit>();
+      if (texto.isNotEmpty &&
+          filtros.state.indice != null &&
+          IndiceFiltros.entiende(texto)) {
+        // Si lo cargado es el resultado de otra búsqueda, se pide todo
+        if (bloc.isSearching) bloc.add(const GetGaleriaEvent());
+        filtros.buscarTexto(texto);
+      } else {
+        filtros.buscarTexto('');
+        if (texto.isNotEmpty || bloc.isSearching) {
+          bloc.add(GetGaleriaEvent(descripcion: texto));
+        }
+      }
+    }
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8.0),
@@ -48,9 +71,7 @@ class SearchGallery extends HookWidget {
                 ),
                 obscureText: false,
                 keyboardType: TextInputType.text,
-                onSubmitted: (value) => context
-                    .read<GaleriaBloc>()
-                    .add(GetGaleriaEvent(descripcion: value.trim())),
+                onSubmitted: buscar,
                 decoration: InputDecoration(
                   prefixIcon: Padding(
                     padding: const EdgeInsets.all(10.0),
@@ -63,9 +84,7 @@ class SearchGallery extends HookWidget {
                       ? IconButton(
                           onPressed: () {
                             controller.clear();
-                            context
-                                .read<GaleriaBloc>()
-                                .add(const GetGaleriaEvent());
+                            buscar('');
                           },
                           icon: const Icon(
                             Icons.clear,

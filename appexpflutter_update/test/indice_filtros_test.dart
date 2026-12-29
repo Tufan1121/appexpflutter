@@ -75,5 +75,20 @@ void main() {
         ['CHICO:1', 'MEDIANO:2', 'GRANDE:3']);
     expect(ops.colores.first.valor, 'BEIGE');
     expect(ops.colores.first.cuenta, 3);
+
+    // Lo escrito en el buscador
+    expect(IndiceFiltros.entiende('lisos'), isTrue);
+    expect(IndiceFiltros.entiende('niza'), isFalse);
+    expect(indice.aplicar(items, texto: 'florales'), [rojoSinEtiqueta, rojo]);
+    expect(indice.aplicar(items, texto: 'clásicas persas grandes'),
+        [rojoSinEtiqueta, rojo]);
+    expect(indice.aplicar(items, texto: 'moderno beige'), [unico]);
+    expect(indice.aplicar(items, texto: 'niza floral'), [rojoSinEtiqueta, rojo]);
+    // Un color que ya está en el nombre o diseño se queda en la búsqueda de siempre
+    expect(indice.aplicar(items, texto: 'azul'), [azul]);
+    // Si el nombre no encuentra nada, el color cuenta: primero el predominante
+    expect(indice.aplicar(items, texto: 'beige'), [unico, rojoSinEtiqueta, rojo]);
+    expect(indice.aplicar(items, texto: 'niza'), [azul, rojoSinEtiqueta, rojo]);
+    expect(indice.aplicar(items, texto: 'lisos'), isEmpty);
   });
 }

@@ -46,7 +46,8 @@ class _GaleriaScreenState extends State<GaleriaScreen> with ScreenshotBlock {
         : indice.aplicar(galeria,
             color: filtros.color,
             tamano: filtros.tamano,
-            estilos: filtros.estilos);
+            estilos: filtros.estilos,
+            texto: filtros.texto);
     _filtradoDe = galeria;
     _filtradoCon = filtros;
     return _filtrado;
@@ -57,7 +58,7 @@ class _GaleriaScreenState extends State<GaleriaScreen> with ScreenshotBlock {
     super.initState();
     // Filtros Color, Estilo y Tamaño: se entra sin ninguno puesto
     context.read<FiltrosGaleriaCubit>()
-      ..limpiar()
+      ..reiniciar()
       ..cargar();
     // Carga inicial de datos
     _fetchData();
@@ -72,7 +73,7 @@ class _GaleriaScreenState extends State<GaleriaScreen> with ScreenshotBlock {
           !_isLoadingMore &&
           _hasMoreData &&
           !galeriaBloc.isSearching &&
-          !context.read<FiltrosGaleriaCubit>().state.hayFiltros) {
+          !context.read<FiltrosGaleriaCubit>().state.filtrando) {
         _fetchData();
       }
     });
@@ -275,7 +276,8 @@ class _GaleriaScreenState extends State<GaleriaScreen> with ScreenshotBlock {
                             listenWhen: (a, b) =>
                                 a.color != b.color ||
                                 a.tamano != b.tamano ||
-                                a.estilos != b.estilos,
+                                a.estilos != b.estilos ||
+                                a.texto != b.texto,
                             listener: (context, _) {
                               if (_scrollController.hasClients) {
                                 _scrollController.jumpTo(0);
@@ -293,12 +295,17 @@ class _GaleriaScreenState extends State<GaleriaScreen> with ScreenshotBlock {
                                   ),
                                   Expanded(
                                     child:
-                                        visibles.isEmpty && filtros.hayFiltros
-                                            ? const Center(
+                                        visibles.isEmpty &&
+                                                (filtros.filtrando ||
+                                                    galeriaBloc.isSearching)
+                                            ? Center(
                                                 child: Padding(
-                                                  padding: EdgeInsets.all(24.0),
+                                                  padding: const EdgeInsets.all(
+                                                      24.0),
                                                   child: Text(
-                                                    'Ningún modelo cumple con estos filtros.',
+                                                    filtros.hayFiltros
+                                                        ? 'Ningún modelo cumple con estos filtros.'
+                                                        : 'No se encontraron resultados.',
                                                     textAlign: TextAlign.center,
                                                   ),
                                                 ),

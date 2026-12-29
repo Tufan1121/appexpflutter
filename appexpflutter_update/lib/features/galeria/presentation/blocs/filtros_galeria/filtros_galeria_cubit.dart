@@ -11,12 +11,21 @@ class FiltrosGaleriaState extends Equatable {
   final String tamano;
   final Set<String> estilos;
 
+  /// Lo escrito en el buscador cuando trae características ("lisos",
+  /// "floral rojo"): se busca aquí, sobre la lista completa.
+  final String texto;
+
   const FiltrosGaleriaState({
     this.indice,
     this.color = '',
     this.tamano = '',
     this.estilos = const {},
+    this.texto = '',
   });
+
+  /// Con chips o con búsqueda por características: la lista ya no es la del
+  /// servidor tal cual.
+  bool get filtrando => hayFiltros || texto.isNotEmpty;
 
   bool get hayFiltros =>
       color.isNotEmpty || tamano.isNotEmpty || estilos.isNotEmpty;
@@ -29,16 +38,18 @@ class FiltrosGaleriaState extends Equatable {
     String? color,
     String? tamano,
     Set<String>? estilos,
+    String? texto,
   }) =>
       FiltrosGaleriaState(
         indice: indice ?? this.indice,
         color: color ?? this.color,
         tamano: tamano ?? this.tamano,
         estilos: estilos ?? this.estilos,
+        texto: texto ?? this.texto,
       );
 
   @override
-  List<Object?> get props => [indice, color, tamano, estilos];
+  List<Object?> get props => [indice, color, tamano, estilos, texto];
 }
 
 class FiltrosGaleriaCubit extends Cubit<FiltrosGaleriaState> {
@@ -75,6 +86,14 @@ class FiltrosGaleriaCubit extends Cubit<FiltrosGaleriaState> {
   }
 
   void quitarEstilos() => emit(state.copyWith(estilos: const {}));
+
+  void buscarTexto(String v) => emit(state.copyWith(texto: v.trim()));
+
+  /// Al entrar a la galería: sin chips y sin búsqueda.
+  void reiniciar() {
+    limpiar();
+    buscarTexto('');
+  }
 
   void limpiar() {
     if (state.hayFiltros) {

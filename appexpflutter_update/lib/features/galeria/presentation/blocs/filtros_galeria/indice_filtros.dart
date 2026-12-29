@@ -184,17 +184,142 @@ class IndiceFiltros {
     );
   }
 
+  // ═══ Características escritas en el buscador ("lisos", "floral rojo") ═══
+
+  static const _colores = [
+    'BEIGE', 'CREMA', 'BLANCO', 'ARENA', 'NATURAL', 'GRIS', 'PLATA', 'OXFORD',
+    'NEGRO', 'CAFE', 'CHOCOLATE', 'CAMEL', 'DORADO', 'AMARILLO', 'SHEDRON',
+    'NARANJA', 'TERRACOTA', 'ROJO', 'VINO', 'ROSA', 'FIUSHA', 'MORADO', 'AZUL',
+    'TURQUESA', 'AQUA', 'VERDE', //
+  ];
+  static final _frases = <(RegExp, String, String)>[
+    for (final (re, k, v) in const [
+      ('FORMAS? (?:IRREGULAR(?:ES)?|ORGANICAS?)', 'estilo', 'IRREGULAR'),
+      ('FIBRAS? NATURAL(?:ES)?', 'estilo', 'FIBRA NATURAL'),
+      ('CLASIC[OA]S? PERSAS?', 'estilo', 'CLASICO'),
+      ('VINTAGE DESLAVADOS?', 'estilo', 'VINTAGE DESLAVADO'),
+    ])
+      (RegExp('(^| )$re(?= |\$)'), k, v)
+  ];
+  static final Map<String, (String, String)> _palabras = {
+    for (final v in const [
+      'MODERNO', 'CLASICO', 'GEOMETRICO', 'LISO', 'FLORAL', 'CENEFA',
+      'IRREGULAR', 'ABSTRACTO', 'SHAGGY', 'TRIBAL', 'INFANTIL', //
+    ])
+      v: ('estilo', v),
+    'VINTAGE': ('estilo', 'VINTAGE DESLAVADO'),
+    'DESLAVADO': ('estilo', 'VINTAGE DESLAVADO'),
+    for (final v in ordenTamanos) v: ('tamano', v),
+    'PEQUENO': ('tamano', 'CHICO'),
+    'CUADRADO': ('tamano', 'REDONDO'),
+    for (final v in _colores) v: ('color', v),
+  };
+  static const _sinValor = {
+    'DE', 'DEL', 'LA', 'EL', 'LOS', 'LAS', 'EN', 'CON', 'Y', 'PARA', 'COLOR',
+    'COLORES', 'TONO', 'TONOS', 'ESTILO', 'ESTILOS', 'TAPETE', 'TAPETES', //
+  };
+
+  /// Plural y femenino: azules -> AZUL, lisas -> LISO, clásicas -> CLASICO.
+  static (String, String)? _caracteristicaDe(String w) {
+    for (final x in [
+      w,
+      w.replaceFirst(RegExp(r'S$'), ''),
+      w.replaceFirst(RegExp(r'ES$'), '')
+    ]) {
+      for (final y in [x, x.replaceFirst(RegExp(r'A$'), 'O')]) {
+        final c = _palabras[y];
+        if (c != null) return c;
+      }
+    }
+    return null;
+  }
+
+  /// "niza floral rojo" -> [texto NIZA, estilo FLORAL, color ROJO].
+  static List<_Parte> _leer(String texto) {
+    var t = norm(texto).replaceAll(RegExp(r'\s+'), ' ');
+    final partes = <_Parte>[];
+    for (final (re, k, v) in _frases) {
+      if (re.hasMatch(t)) {
+        partes.add(_Parte(null, (k, v)));
+        t = t.replaceFirst(re, ' ').trim();
+      }
+    }
+    for (final w in t.split(' ')) {
+      if (w.isEmpty || _sinValor.contains(w)) continue;
+      partes.add(_Parte(w, _caracteristicaDe(w)));
+    }
+    return partes;
+  }
+
+  /// Si lo escrito trae alguna característica (color, estilo o tamaño).
+  static bool entiende(String texto) => _leer(texto).any((p) => p.busca != null);
+
+  bool _tiene(GaleriaEntity it, (String, String) busca) => switch (busca.$1) {
+        'color' => coloresDe(it).contains(busca.$2),
+        'estilo' => estilosDe(it).contains(busca.$2),
+        _ => tamanosDe(it).contains(busca.$2),
+      };
+
+  /// Lo escrito en el buscador sobre la lista completa, como en la galería
+  /// web: primero lo que coincide por nombre o diseño y luego lo que cumple
+  /// las características. Solo colores o palabras sueltas cuentan como
+  /// características únicamente si el nombre no encontró nada, para no cambiar
+  /// las búsquedas de siempre ("AMBER CREMA", "AZUL").
+  List<GaleriaEntity> _porTexto(List<GaleriaEntity> base, String texto) {
+    final t = norm(texto);
+    final sinEsp = t.replaceAll(' ', '');
+    bool nombre(GaleriaEntity it) {
+      final d = norm(it.descripcio), s = norm(it.diseno);
+      return d.contains(t) ||
+          s.contains(t) ||
+          (sinEsp.length >= 3 &&
+              (d + s).replaceAll(' ', '').contains(sinEsp));
+    }
+
+    final porNombre = base.where(nombre).toList();
+    final partes = _leer(texto);
+    final fuerte = partes.any((p) => p.busca != null && p.busca!.$1 != 'color');
+    if (!partes.any((p) => p.busca != null) ||
+        (!(fuerte && !RegExp(r'\d').hasMatch(t)) && porNombre.isNotEmpty)) {
+      return porNombre;
+    }
+    final yaEsta = porNombre.toSet();
+    final color = partes
+        .where((p) => p.busca?.$1 == 'color')
+        .map((p) => p.busca!.$2)
+        .firstOrNull;
+    final predominante = <GaleriaEntity>[], demas = <GaleriaEntity>[];
+    for (final it in base) {
+      if (yaEsta.contains(it)) continue;
+      final letras = ' ${norm(it.descripcio)} ${norm(it.diseno)}';
+      final cumple = partes.every((p) =>
+          (p.busca != null && _tiene(it, p.busca!)) ||
+          (p.texto != null && letras.contains(' ${p.texto}')));
+      if (!cumple) continue;
+      (color != null && _rangoColor(it, color) == 0 ? predominante : demas)
+          .add(it);
+    }
+    return [...porNombre, ...predominante, ...demas];
+  }
+
   /// Los modelos que cumplen todo lo elegido. Con varios estilos deben tener
   /// todos. Al filtrar por color salen primero los que lo tienen de
-  /// predominante.
+  /// predominante. [texto] es lo escrito en el buscador cuando trae
+  /// características.
   List<GaleriaEntity> aplicar(
     List<GaleriaEntity> items, {
     String color = '',
     String tamano = '',
     Set<String> estilos = const {},
+    String texto = '',
   }) {
-    if (color.isEmpty && tamano.isEmpty && estilos.isEmpty) return items;
     _prepararPrestamo(items);
+    if (texto.trim().isNotEmpty) {
+      return _porTexto(
+          aplicar(items, color: color, tamano: tamano, estilos: estilos),
+          texto);
+    }
+    if (color.isEmpty && tamano.isEmpty && estilos.isEmpty) return items;
     final grupos = [<GaleriaEntity>[], <GaleriaEntity>[], <GaleriaEntity>[]];
     for (final it in items) {
       if (tamano.isNotEmpty && !tamanosDe(it).contains(tamano)) continue;
@@ -207,6 +332,14 @@ class IndiceFiltros {
     }
     return [...grupos[0], ...grupos[1], ...grupos[2]];
   }
+}
+
+/// Una palabra o frase de lo escrito: su texto y, si se entendió, qué
+/// característica es (filtro, valor).
+class _Parte {
+  final String? texto;
+  final (String, String)? busca;
+  const _Parte(this.texto, this.busca);
 }
 
 class _Diseno {
