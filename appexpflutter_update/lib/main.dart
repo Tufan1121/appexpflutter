@@ -12,6 +12,7 @@ import 'package:appexpflutter_update/features/galeria/presentation/blocs/detalle
 import 'package:appexpflutter_update/features/galeria/presentation/blocs/filtros_galeria/filtros_galeria_cubit.dart';
 import 'package:appexpflutter_update/features/galeria/presentation/blocs/galeria/galeria_bloc.dart';
 import 'package:appexpflutter_update/features/historial/data/data_sources/historial_data_source.dart';
+import 'package:appexpflutter_update/features/ventas/data/data_sources/direcciones_entrega_data_source.dart';
 import 'package:appexpflutter_update/features/historial/data/data_sources/historial_data_source_impl.dart';
 import 'package:appexpflutter_update/features/historial/data/repositories/historial_repository_impl.dart';
 import 'package:appexpflutter_update/features/historial/domain/respositories/historial_repository.dart';

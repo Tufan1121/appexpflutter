@@ -19,6 +19,7 @@ import 'package:appexpflutter_update/features/ventas/presentation/blocs/pedido/p
 import 'package:appexpflutter_update/features/ventas/presentation/blocs/producto/productos_bloc.dart';
 import 'package:appexpflutter_update/features/ventas/presentation/blocs/session_pedido/sesion_pedido_bloc.dart';
 import 'package:appexpflutter_update/features/ventas/presentation/screens/utils.dart';
+import 'package:appexpflutter_update/features/ventas/presentation/screens/widgets/direccion_entrega_section.dart';
 import 'package:appexpflutter_update/features/ventas/presentation/screens/widgets/enviar_pedido_whatsapp.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -46,6 +47,20 @@ class GenerarPedidoScreen extends StatefulHookWidget {
 }
 
 class _GenerarPedidoScreenState extends State<GenerarPedidoScreen> {
+  /// Nombre del cliente del pedido, para prellenar "quien recibe". Vacío si
+  /// la búsqueda de clientes ya no está en memoria.
+  String _nombreCliente(BuildContext context) {
+    final state = context.read<ClienteBloc>().state;
+    if (state is ClienteLoaded) {
+      for (final c in state.clientes) {
+        if (c.idCliente == widget.idCliente) {
+          return '${c.nombre} ${c.apellido}'.trim();
+        }
+      }
+    }
+    return '';
+  }
+
   final form = FormGroup({
     'metodoDePago1': FormControl<String>(validators: [
       Validators.required,
@@ -372,6 +387,12 @@ class _GenerarPedidoScreenState extends State<GenerarPedidoScreen> {
                                   controlNamePagado: 'pagado3',
                                 ),
                                 const SizedBox(height: 10.0),
+                                DireccionEntregaSection(
+                                  idCliente: widget.idCliente,
+                                  nombreCliente: _nombreCliente(context),
+                                  telefonoCliente: widget.telefonoCliente,
+                                ),
+                                const SizedBox(height: 14.0),
                                 ReactiveTextField(
                                   formControlName: 'observaciones',
                                   decoration: const InputDecoration(
@@ -1048,6 +1069,11 @@ class _GenerarPedidoScreenState extends State<GenerarPedidoScreen> {
         'envio': UtilsVenta.shippingCost,
         // Servicio + origen/destino (CP y ciudad): observación de la partida ENVIO.
         'envio_observa': UtilsVenta.shippingObserva,
+        // Dirección de entrega elegida (opcional); el backend copia la de la
+        // libreta al pedido.
+        if (UtilsVenta.direccionEntrega?.idCliente == widget.idCliente &&
+            UtilsVenta.direccionEntrega?.idDireccion != null)
+          'id_direccion': UtilsVenta.direccionEntrega!.idDireccion,
       };
 
       void enviarPedido() {

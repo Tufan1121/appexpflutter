@@ -1,3 +1,4 @@
+import 'package:appexpflutter_update/features/ventas/data/models/direccion_entrega.dart';
 import 'package:appexpflutter_update/features/cotizador_envio/data/models/envio_parcial.dart';
 import 'package:appexpflutter_update/features/ventas/domain/entities/detalle_pedido_entity.dart';
 import 'package:appexpflutter_update/features/shared/widgets/descuento_dialog.dart';
@@ -229,11 +230,16 @@ class UtilsVenta {
   }
 
   /// Limpia toda la información de la venta
+  /// Dirección de entrega elegida para el pedido en curso (opcional). Lleva el
+  /// id del cliente: nunca se usa en el pedido de otro.
+  static DireccionEntrega? direccionEntrega;
+
   static void clearAll() {
     total = 0;
     listProductsOrder.clear();
     clearSelecciones();
     clearShipping();
+    direccionEntrega = null;
   }
 }
 

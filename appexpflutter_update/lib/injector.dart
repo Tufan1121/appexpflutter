@@ -85,6 +85,9 @@ Future<void> init() async {
     ..registerLazySingleton<TicketsUsecase>(
         () => TicketsUsecase(repository: injector()))
 
+    ..registerLazySingleton<DireccionesEntregaDataSource>(
+        () => DireccionesEntregaDataSource(dioClient: injector()))
+
     //* Cubits
     ..registerLazySingleton<MedidasCubit>(
         () => MedidasCubit(inventarioExpoDataSource: injector()))
