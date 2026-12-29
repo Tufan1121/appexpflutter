@@ -10,6 +10,7 @@ import 'package:appexpflutter_update/config/config.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:appexpflutter_update/features/galeria/presentation/blocs/detalle_galeria/detalle_galeria_bloc.dart';
 import 'package:appexpflutter_update/features/galeria/presentation/blocs/detalle_producto/detalle_producto_bloc.dart';
+import 'package:appexpflutter_update/features/galeria/presentation/blocs/filtros_galeria/filtros_galeria_cubit.dart';
 import 'package:appexpflutter_update/features/galeria/presentation/blocs/galeria/galeria_bloc.dart';
 import 'package:appexpflutter_update/features/inventarios/presentation/cubits/medias/medidas_cubit.dart';
 import 'package:appexpflutter_update/features/punto_venta/presentation/blocs/consulta/consulta_bloc.dart';
@@ -150,6 +151,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         BlocProvider<BusquedaGlobalBloc>(
             create: (_) => injector<BusquedaGlobalBloc>()),
         BlocProvider<GaleriaBloc>(create: (_) => injector<GaleriaBloc>()),
+        BlocProvider<FiltrosGaleriaCubit>(
+            create: (_) => injector<FiltrosGaleriaCubit>()),
         BlocProvider<DetalleGaleriaBloc>(
             create: (_) => injector<DetalleGaleriaBloc>()),
         BlocProvider<DetalleProductoBloc>(

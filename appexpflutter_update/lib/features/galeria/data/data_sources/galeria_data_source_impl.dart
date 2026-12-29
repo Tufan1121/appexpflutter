@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:api_client/api_client.dart';
 import 'package:galeria/data/data_sources/galeria_data_source.dart';
+import 'package:galeria/data/model/galeria_filtros_model.dart';
 import 'package:galeria/data/model/galeria_model.dart';
 import 'package:galeria/data/model/medidas_model.dart';
 import 'package:galeria/data/model/producto_inv_model.dart';
@@ -78,6 +79,19 @@ class GaleriaDataSourceImpl implements GaleriaDataSource {
     } catch (_) {
       rethrow;
     }
+  }
+
+  @override
+  Future<GaleriaFiltrosModel> getgalleryfiltros() async {
+    final token = await storage.read(key: 'accessToken');
+    final result = await _dioClient.post('/getgalleryfiltros',
+        options: Options(
+          headers: {
+            'Authorization': 'Bearer $token',
+          },
+        ));
+    return GaleriaFiltrosModel.fromJson(
+        Map<String, dynamic>.from(result.data as Map));
   }
 
   @override

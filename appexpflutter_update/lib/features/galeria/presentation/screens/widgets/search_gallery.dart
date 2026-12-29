@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:appexpflutter_update/config/upper_case_text_formatter.dart';
+import 'package:appexpflutter_update/features/galeria/presentation/blocs/filtros_galeria/filtros_galeria_cubit.dart';
 import 'package:appexpflutter_update/features/galeria/presentation/blocs/galeria/galeria_bloc.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -18,19 +19,38 @@ class SearchGallery extends HookWidget {
     final controller = useTextEditingController();
     final textFieldValue = useState<String>('');
 
-    // Busca mientras se escribe, medio segundo después de la última tecla
+    // Con los datos de filtros se busca en la app sobre la lista completa
+    // (nombre, diseño y características como "lisos" o "floral rojo"), igual
+    // que la galería web. Sin ellos lo busca el servidor.
+    void buscar(String value) {
+      final texto = value.trim();
+      final bloc = context.read<GaleriaBloc>();
+      final filtros = context.read<FiltrosGaleriaCubit>();
+      if (filtros.state.indice != null) {
+        // Si lo cargado es el resultado de una búsqueda del servidor, se
+        // vuelve a pedir la lista completa
+        if (bloc.isSearching) {
+          bloc
+            ..add(ResetGaleriaEvent())
+            ..add(const GetGaleriaEvent(regg: 1));
+        }
+        filtros.buscarTexto(texto);
+      } else if (texto.isNotEmpty || bloc.isSearching) {
+        bloc.add(GetGaleriaEvent(descripcion: texto));
+      }
+    }
+
+    // Busca mientras se escribe, al dejar de teclear (medio segundo si la
+    // búsqueda va al servidor)
     final debounce = useRef<Timer?>(null);
     useEffect(() {
       controller.addListener(() {
         if (controller.text == textFieldValue.value) return;
         textFieldValue.value = controller.text;
         debounce.value?.cancel();
-        debounce.value = Timer(const Duration(milliseconds: 500), () {
-          if (!context.mounted) return;
-          final texto = controller.text.trim();
-          context.read<GaleriaBloc>().add(texto.isEmpty
-              ? const GetGaleriaEvent()
-              : GetGaleriaEvent(descripcion: texto));
+        final local = context.read<FiltrosGaleriaCubit>().state.indice != null;
+        debounce.value = Timer(Duration(milliseconds: local ? 250 : 500), () {
+          if (context.mounted) buscar(controller.text);
         });
       });
       return () => debounce.value?.cancel();
@@ -64,9 +84,10 @@ class SearchGallery extends HookWidget {
                 obscureText: false,
                 keyboardType: TextInputType.text,
                 inputFormatters: [UpperCaseTextFormatter()],
-                onSubmitted: (value) => context
-                    .read<GaleriaBloc>()
-                    .add(GetGaleriaEvent(descripcion: value.trim())),
+                onSubmitted: (value) {
+                  debounce.value?.cancel();
+                  buscar(value);
+                },
                 decoration: InputDecoration(
                   prefixIcon: Padding(
                     padding: const EdgeInsets.all(10.0),

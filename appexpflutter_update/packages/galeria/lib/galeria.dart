@@ -1,5 +1,6 @@
 library galeria;
 
+export 'data/model/galeria_filtros_model.dart';
 export 'data/model/galeria_model.dart';
 export 'data/model/medidas_model.dart';
 export 'data/model/producto_inv_model.dart';
@@ -8,6 +9,7 @@ export 'data/model/tabla_precio_model.dart';
 export 'data/repositories/galeria_repository_impl.dart';
 export 'data/data_sources/galeria_data_source.dart';
 export 'domain/entities/galeria_entity.dart';
+export 'domain/entities/galeria_filtros_entity.dart';
 export 'domain/entities/medidas_entity.dart';
 export 'domain/entities/producto_entity.dart';
 export 'domain/entities/producto_inv_entity.dart';
