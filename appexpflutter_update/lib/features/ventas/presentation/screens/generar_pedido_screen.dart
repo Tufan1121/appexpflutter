@@ -437,6 +437,15 @@ class _GenerarPedidoScreenState extends State<GenerarPedidoScreen> {
                                 _enviando = false;
                                 debePorPagar.value = 0.0;
 
+                                // El pedido ya quedó guardado: se cierra la
+                                // sesión de la que salió, si venía de una.
+                                if (widget.idSesion != 0 &&
+                                    widget.idSesion != null) {
+                                  context.read<SesionPedidoBloc>().add(
+                                      PedidoAddIdSesionEvent(
+                                          idSesion: widget.idSesion!));
+                                }
+
                                 ScaffoldMessenger.of(context)
                                     .removeCurrentSnackBar();
                                 ScaffoldMessenger.of(context)
@@ -1043,13 +1052,11 @@ class _GenerarPedidoScreenState extends State<GenerarPedidoScreen> {
 
       void enviarPedido() {
         _enviando = true;
+        // La sesión de origen se cierra cuando el pedido ya quedó guardado
+        // (listener de PedidoDetalleLoaded), no aquí: si el pedido falla, la
+        // sesión debe seguir abierta.
         context.read<PedidoBloc>().add(
             PedidoAddEvent(data: data, products: List.of(UtilsVenta.listProductsOrder)));
-        if (widget.idSesion != 0 && widget.idSesion != null) {
-          context
-              .read<SesionPedidoBloc>()
-              .add(PedidoAddIdSesionEvent(idSesion: widget.idSesion!));
-        }
       }
 
       // Si no se marcó ningún pago como cobrado, el pedido no aparta mercancía

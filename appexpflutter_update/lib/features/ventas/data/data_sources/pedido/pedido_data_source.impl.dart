@@ -15,12 +15,22 @@ class PedidoDataSourceImpl implements PedidoDataSource {
 
   PedidoDataSourceImpl({required DioClient dioClient}) : _dioClient = dioClient;
 
+  /// Si la base rechaza una partida el servidor contesta 200 con
+  /// `{"error": ...}`. Sin revisarlo la partida se daba por guardada y el
+  /// pedido quedaba incompleto sin aviso.
+  void _revisarPartida(dynamic respuesta, Map<String, dynamic> detalle) {
+    if (respuesta is Map && respuesta['error'] != null) {
+      throw NotFoundException(
+          'No se pudo guardar la partida ${detalle['clave']}. Intenta de nuevo.');
+    }
+  }
+
   @override
   Future<String> addDetallePedido(List<Map<String, dynamic>> data) async {
     final token = await storage.read(key: 'accessToken');
     try {
       for (var detalle in data) {
-        await _dioClient.post(
+        final result = await _dioClient.post(
           '/insertDetallePedido',
           queryParameters: detalle,
           options: Options(
@@ -29,6 +39,7 @@ class PedidoDataSourceImpl implements PedidoDataSource {
             },
           ),
         );
+        _revisarPartida(result.data, detalle);
       }
       return 'Detalles del pedido agregados con éxito';
     } catch (_) {
@@ -215,7 +226,7 @@ class PedidoDataSourceImpl implements PedidoDataSource {
     final token = await storage.read(key: 'accessToken');
     try {
       for (var detalle in data) {
-        await _dioClient.post(
+        final result = await _dioClient.post(
           '/insertDetalleSesion',
           queryParameters: detalle,
           options: Options(
@@ -224,6 +235,7 @@ class PedidoDataSourceImpl implements PedidoDataSource {
             },
           ),
         );
+        _revisarPartida(result.data, detalle);
       }
       return 'La sesión de pedido fue agregada con éxito';
     } catch (_) {
@@ -278,7 +290,7 @@ class PedidoDataSourceImpl implements PedidoDataSource {
     final token = await storage.read(key: 'accessToken');
     try {
       for (var detalle in data) {
-        await _dioClient.post(
+        final result = await _dioClient.post(
           '/insertDetalleCotiza',
           queryParameters: detalle,
           options: Options(
@@ -287,6 +299,7 @@ class PedidoDataSourceImpl implements PedidoDataSource {
             },
           ),
         );
+        _revisarPartida(result.data, detalle);
       }
       return 'La cotización de pedido fue agregada con éxito';
     } catch (_) {
@@ -341,7 +354,8 @@ class PedidoDataSourceImpl implements PedidoDataSource {
   Future<String> finalSesion(int idSesion) async {
     final token = await storage.read(key: 'accessToken');
     try {
-      final result = await _dioClient.post(
+      // El servidor solo acepta este endpoint por GET
+      final result = await _dioClient.get(
         '/finalsesion',
         queryParameters: {'id_sesion': idSesion},
         options: Options(
