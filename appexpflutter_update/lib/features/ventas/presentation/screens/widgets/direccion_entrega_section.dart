@@ -337,8 +337,6 @@ class _DireccionEntregaFormState extends State<DireccionEntregaForm> {
   late final _alias = TextEditingController(text: widget.inicial.alias);
   late final _nombre = TextEditingController(text: widget.inicial.nombre);
   late final _telefono = TextEditingController(text: widget.inicial.telefono);
-  late final _correo = TextEditingController(text: widget.inicial.correo);
-  late final _empresa = TextEditingController(text: widget.inicial.empresa);
   late final _cp = TextEditingController(text: widget.inicial.cp);
   late final _calle = TextEditingController(text: widget.inicial.calle);
   late final _numero = TextEditingController(text: widget.inicial.numero);
@@ -363,7 +361,7 @@ class _DireccionEntregaFormState extends State<DireccionEntregaForm> {
   @override
   void dispose() {
     for (final c in [
-      _alias, _nombre, _telefono, _correo, _empresa, _cp, _calle, _numero,
+      _alias, _nombre, _telefono, _cp, _calle, _numero,
       _colonia, _ciudad, _referencia,
     ]) {
       c.dispose();
@@ -409,10 +407,10 @@ class _DireccionEntregaFormState extends State<DireccionEntregaForm> {
         idCliente: i.idCliente,
         alias: _alias.text.trim(),
         nombre: _nombre.text.trim(),
-        empresa: _empresa.text.trim(),
+        empresa: i.empresa,
         telefono: _telefono.text.trim(),
         ladaPais: i.ladaPais,
-        correo: _correo.text.trim(),
+        correo: i.correo,
         calle: _calle.text.trim(),
         numero: _numero.text.trim(),
         colonia: _colonia.text.trim(),
@@ -487,7 +485,7 @@ class _DireccionEntregaFormState extends State<DireccionEntregaForm> {
             children: [
               _campo(_nombre, 'Nombre de quien recibe *',
                   validator: _requerido, max: 120),
-              _campo(_telefono, 'Teléfono (10 dígitos) *',
+              _campo(_telefono, 'Teléfono de quien recibe (10 dígitos) *',
                   teclado: TextInputType.phone,
                   formato: soloDigitos,
                   max: 10,
@@ -592,18 +590,6 @@ class _DireccionEntregaFormState extends State<DireccionEntregaForm> {
               ),
               _campo(_referencia, 'Referencias (entre calles, fachada)',
                   max: 250),
-              _campo(_correo, 'Correo de quien recibe',
-                  teclado: TextInputType.emailAddress,
-                  mayusculas: TextCapitalization.none,
-                  max: 120,
-                  validator: (v) {
-                    final t = (v ?? '').trim();
-                    if (t.isEmpty) return null;
-                    return RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(t)
-                        ? null
-                        : 'Correo no válido';
-                  }),
-              _campo(_empresa, 'Empresa', max: 120),
               _campo(_alias, 'Alias (Casa, Oficina...)', max: 40),
               const SizedBox(height: 8),
               FilledButton(
