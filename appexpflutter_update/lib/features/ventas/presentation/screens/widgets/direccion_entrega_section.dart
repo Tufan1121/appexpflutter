@@ -348,6 +348,11 @@ class _DireccionEntregaFormState extends State<DireccionEntregaForm> {
   late String _estado = widget.inicial.estado;
   late String _estadoNombre = widget.inicial.estadoNombre;
   List<String> _colonias = const [];
+
+  /// La colonia se escribe a mano porque no viene en la lista del CP (colonias
+  /// nuevas que el geocodes de envia.com aún no tiene).
+  bool _otraColonia = false;
+  static const _opcionOtra = '\u0000otra';
   bool _buscandoCp = false;
   String? _avisoCp;
   bool _guardando = false;
@@ -387,7 +392,13 @@ class _DireccionEntregaFormState extends State<DireccionEntregaForm> {
         return;
       }
       _colonias = info.suburbs;
-      if (conservar && _estado.isNotEmpty) return;
+      if (conservar && _estado.isNotEmpty) {
+        // Dirección guardada con una colonia que no está en la lista.
+        _otraColonia = _colonia.text.trim().isNotEmpty &&
+            !_colonias.contains(_colonia.text);
+        return;
+      }
+      _otraColonia = false;
       _ciudad.text = info.locality;
       _estado = info.stateCode2;
       _estadoNombre = info.state.name;
@@ -548,7 +559,7 @@ class _DireccionEntregaFormState extends State<DireccionEntregaForm> {
                   ),
                 ],
               ),
-              if (_colonias.isNotEmpty)
+              if (_colonias.isNotEmpty && !_otraColonia)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
                   child: DropdownButtonFormField<String>(
@@ -562,8 +573,19 @@ class _DireccionEntregaFormState extends State<DireccionEntregaForm> {
                         DropdownMenuItem(
                             value: c,
                             child: Text(c, overflow: TextOverflow.ellipsis)),
+                      const DropdownMenuItem(
+                          value: _opcionOtra,
+                          child: Text('Otra colonia (escribirla)...',
+                              style: TextStyle(fontStyle: FontStyle.italic))),
                     ],
-                    onChanged: (v) => setState(() => _colonia.text = v ?? ''),
+                    onChanged: (v) => setState(() {
+                      if (v == _opcionOtra) {
+                        _otraColonia = true;
+                        _colonia.text = '';
+                      } else {
+                        _colonia.text = v ?? '';
+                      }
+                    }),
                     decoration: const InputDecoration(
                       labelText: 'Colonia',
                       border: OutlineInputBorder(),
@@ -572,7 +594,19 @@ class _DireccionEntregaFormState extends State<DireccionEntregaForm> {
                   ),
                 )
               else
-                _campo(_colonia, 'Colonia', max: 120),
+                _campo(_colonia, 'Colonia',
+                    max: 120,
+                    ayuda: _otraColonia ? 'Escribe el nombre de la colonia' : null,
+                    sufijo: _otraColonia
+                        ? IconButton(
+                            tooltip: 'Elegir de la lista',
+                            icon: const Icon(Icons.list),
+                            onPressed: () => setState(() {
+                              _otraColonia = false;
+                              _colonia.text = '';
+                            }),
+                          )
+                        : null),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
