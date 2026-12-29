@@ -4,6 +4,7 @@ import 'package:galeria/config/exceptions/network_exception.dart';
 import 'package:galeria/config/exceptions/not_found_expection.dart';
 import 'package:galeria/data/data_sources/galeria_data_source.dart';
 import 'package:galeria/domain/entities/galeria_entity.dart';
+import 'package:galeria/domain/entities/galeria_filtros_entity.dart';
 import 'package:galeria/domain/entities/medidas_entity.dart';
 import 'package:galeria/domain/entities/producto_entity.dart';
 import 'package:galeria/domain/entities/producto_inv_entity.dart';
@@ -43,6 +44,21 @@ class GaleriaRepositoryImpl implements GaleriaRepository {
       // Mapear la lista de GaleriaModel a GaleriaEntity usando toEntity()
       final galeriaEntity = result.map((model) => model.toEntity()).toList();
       return Right(galeriaEntity);
+    } on NotFoundException catch (e) {
+      return Left(NetworkException.customMessage(e.message));
+    } on DioException catch (e) {
+      return Left(NetworkException.fromDioError(e));
+    } catch (e) {
+      return Left(
+          NetworkException.customMessage('Ocurrió un error inesperado. '));
+    }
+  }
+
+  @override
+  Future<Either<NetworkException, GaleriaFiltrosEntity>>
+      getgalleryfiltros() async {
+    try {
+      return Right(await galeriaDataSource.getgalleryfiltros());
     } on NotFoundException catch (e) {
       return Left(NetworkException.customMessage(e.message));
     } on DioException catch (e) {

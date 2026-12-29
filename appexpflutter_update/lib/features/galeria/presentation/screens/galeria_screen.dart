@@ -1,12 +1,16 @@
 import 'package:appexpflutter_update/config/theme/app_theme.dart';
 import 'package:appexpflutter_update/features/galeria/presentation/blocs/detalle_galeria/detalle_galeria_bloc.dart';
+import 'package:appexpflutter_update/features/galeria/presentation/blocs/filtros_galeria/filtros_galeria_cubit.dart';
+import 'package:appexpflutter_update/features/galeria/presentation/blocs/filtros_galeria/indice_filtros.dart';
 import 'package:appexpflutter_update/features/galeria/presentation/blocs/galeria/galeria_bloc.dart';
 import 'package:appexpflutter_update/features/galeria/presentation/screens/galeria_detail_screen.dart';
+import 'package:appexpflutter_update/features/galeria/presentation/screens/widgets/filtros_galeria_bar.dart';
 import 'package:appexpflutter_update/features/galeria/presentation/screens/widgets/search_gallery.dart';
 import 'package:appexpflutter_update/features/shared/utils/screenshot_guard.dart';
 import 'package:appexpflutter_update/features/shared/widgets/custom_appbar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:galeria/domain/entities/galeria_entity.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -23,9 +27,38 @@ class _GaleriaScreenState extends State<GaleriaScreen> with ScreenshotBlock {
   bool _isLoadingMore = false; // Control del indicador de carga adicional
   bool _hasMoreData = true; // Indica si hay más datos por cargar
 
+  // Resultado de los filtros: solo se recalcula si cambia la lista o lo elegido
+  List<GaleriaEntity>? _filtradoDe;
+  FiltrosGaleriaState? _filtradoCon;
+  List<GaleriaEntity> _filtrado = const [];
+  OpcionesFiltros _opciones = const OpcionesFiltros();
+
+  List<GaleriaEntity> _aplicarFiltros(
+      List<GaleriaEntity> galeria, FiltrosGaleriaState filtros) {
+    if (identical(galeria, _filtradoDe) && filtros == _filtradoCon) {
+      return _filtrado;
+    }
+    final indice = filtros.indice;
+    _opciones =
+        indice == null ? const OpcionesFiltros() : indice.opciones(galeria);
+    _filtrado = indice == null
+        ? galeria
+        : indice.aplicar(galeria,
+            color: filtros.color,
+            tamano: filtros.tamano,
+            estilos: filtros.estilos);
+    _filtradoDe = galeria;
+    _filtradoCon = filtros;
+    return _filtrado;
+  }
+
   @override
   void initState() {
     super.initState();
+    // Filtros Color, Estilo y Tamaño: se entra sin ninguno puesto
+    context.read<FiltrosGaleriaCubit>()
+      ..limpiar()
+      ..cargar();
     // Carga inicial de datos
     _fetchData();
 
@@ -38,7 +71,8 @@ class _GaleriaScreenState extends State<GaleriaScreen> with ScreenshotBlock {
               _scrollController.position.maxScrollExtent &&
           !_isLoadingMore &&
           _hasMoreData &&
-          !galeriaBloc.isSearching) {
+          !galeriaBloc.isSearching &&
+          !context.read<FiltrosGaleriaCubit>().state.hayFiltros) {
         _fetchData();
       }
     });
@@ -51,6 +85,100 @@ class _GaleriaScreenState extends State<GaleriaScreen> with ScreenshotBlock {
 
     // Llama al Bloc para obtener los datos de la siguiente página
     context.read<GaleriaBloc>().add(GetGaleriaEvent(regg: _page));
+  }
+
+  Widget _grid(
+      BuildContext context, List<GaleriaEntity> visibles, bool buscando) {
+    // En horizontal mostramos 5 columnas para aprovechar el ancho; en
+    // vertical 2. La relación 0.7 sirve bien para 2 columnas (cards más
+    // altas); con 5 columnas usamos 0.85 para que no queden demasiado altas.
+    final isLandscape =
+        MediaQuery.of(context).orientation == Orientation.landscape;
+    final crossAxisCount = isLandscape ? 5 : 2;
+    final aspectRatio = isLandscape ? 0.85 : 0.7;
+    return GridView.builder(
+      controller: _scrollController,
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: crossAxisCount,
+        crossAxisSpacing: 10,
+        mainAxisSpacing: 10,
+        childAspectRatio: aspectRatio,
+      ),
+      padding: const EdgeInsets.all(10.0),
+      itemCount: visibles.length +
+          (_isLoadingMore && !buscando
+              ? 1
+              : 0), // Mostrar indicador de carga si es necesario
+      itemBuilder: (context, index) {
+        if (index == visibles.length && _isLoadingMore && !buscando) {
+          // Mostrar CircularProgressIndicator al final si está cargando más datos
+          return const Center(
+            child: CircularProgressIndicator(),
+          );
+        }
+
+        final galeria = visibles[index];
+        return GestureDetector(
+          onTap: () async {
+            final user = await SharedPreferences.getInstance();
+            if (context.mounted) {
+              context
+                  .read<DetalleGaleriaBloc>()
+                  .add(GetProductEvent(descripcion: galeria.descripcio));
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => GaleriaDetailScreen(
+                    userName: user.getString('username') ?? '',
+                  ),
+                ),
+              );
+            }
+          },
+          child: Card(
+            clipBehavior: Clip.antiAlias,
+            margin: const EdgeInsets.symmetric(horizontal: 10.0),
+            elevation: 4.0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(15.0),
+            ),
+            child: Column(
+              children: [
+                Expanded(
+                  child: FadeInImage(
+                    placeholder: const AssetImage('assets/loaders/loading.gif'),
+                    width: double.infinity,
+                    imageErrorBuilder: (context, error, stackTrace) {
+                      return Image.asset(
+                        'assets/images/no-image.jpg',
+                        width: 60,
+                        height: 60,
+                        fit: BoxFit.contain,
+                      );
+                    },
+                    fadeInDuration: const Duration(milliseconds: 300),
+                    fit: BoxFit.contain,
+                    image: NetworkImage(
+                      'https://tapetestufan.mx/imagen/${Uri.encodeFull(galeria.pathima1)}',
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(8.0),
+                  child: Text(
+                    galeria.descripcio,
+                    style: GoogleFonts.montserrat(
+                      fontWeight: FontWeight.bold,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 
   @override
@@ -77,7 +205,10 @@ class _GaleriaScreenState extends State<GaleriaScreen> with ScreenshotBlock {
                     end: Alignment.bottomCenter,
                     colors: [
                       Theme.of(context).colorScheme.primary,
-                      Theme.of(context).colorScheme.primary.withValues(alpha: 0.7),
+                      Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.7),
                       Theme.of(context).scaffoldBackgroundColor,
                     ],
                     stops: const [0.0, 0.4, 0.7],
@@ -137,108 +268,45 @@ class _GaleriaScreenState extends State<GaleriaScreen> with ScreenshotBlock {
                           }
                         }
 
-                        // En horizontal mostramos 5 columnas para aprovechar
-                        // el ancho; en vertical 2 (default original). La
-                        // relación 0.7 sirve bien para 2 columnas (cards más
-                        // altas); con 5 columnas usamos 0.85 para que no
-                        // queden demasiado altas.
-                        final isLandscape =
-                            MediaQuery.of(context).orientation ==
-                                Orientation.landscape;
-                        final crossAxisCount = isLandscape ? 5 : 2;
-                        final aspectRatio = isLandscape ? 0.85 : 0.7;
-
                         return Expanded(
-                          child: GridView.builder(
-                            controller: _scrollController,
-                            gridDelegate:
-                                SliverGridDelegateWithFixedCrossAxisCount(
-                              crossAxisCount: crossAxisCount,
-                              crossAxisSpacing: 10,
-                              mainAxisSpacing: 10,
-                              childAspectRatio: aspectRatio,
-                            ),
-                            padding: const EdgeInsets.all(10.0),
-                            itemCount: state.galeria.length +
-                                (_isLoadingMore && !galeriaBloc.isSearching
-                                    ? 1
-                                    : 0), // Mostrar indicador de carga si es necesario
-                            itemBuilder: (context, index) {
-                              if (index == state.galeria.length &&
-                                  _isLoadingMore &&
-                                  !galeriaBloc.isSearching) {
-                                // Mostrar CircularProgressIndicator al final si está cargando más datos
-                                return const Center(
-                                  child: CircularProgressIndicator(),
-                                );
+                          child: BlocConsumer<FiltrosGaleriaCubit,
+                              FiltrosGaleriaState>(
+                            // Al cambiar lo elegido, la lista vuelve arriba
+                            listenWhen: (a, b) =>
+                                a.color != b.color ||
+                                a.tamano != b.tamano ||
+                                a.estilos != b.estilos,
+                            listener: (context, _) {
+                              if (_scrollController.hasClients) {
+                                _scrollController.jumpTo(0);
                               }
-
-                              final galeria = state.galeria[index];
-                              return GestureDetector(
-                                onTap: () async {
-                                  final user =
-                                      await SharedPreferences.getInstance();
-                                  if (context.mounted) {
-                                    context.read<DetalleGaleriaBloc>().add(
-                                        GetProductEvent(
-                                            descripcion: galeria.descripcio));
-                                    Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (context) =>
-                                            GaleriaDetailScreen(
-                                          userName:
-                                              user.getString('username') ?? '',
-                                        ),
-                                      ),
-                                    );
-                                  }
-                                },
-                                child: Card(
-                                  clipBehavior: Clip.antiAlias,
-                                  margin: const EdgeInsets.symmetric(
-                                      horizontal: 10.0),
-                                  elevation: 4.0,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(15.0),
+                            },
+                            builder: (context, filtros) {
+                              final visibles =
+                                  _aplicarFiltros(state.galeria, filtros);
+                              return Column(
+                                children: [
+                                  FiltrosGaleriaBar(
+                                    filtros: filtros,
+                                    opciones: _opciones,
+                                    resultados: visibles.length,
                                   ),
-                                  child: Column(
-                                    children: [
-                                      Expanded(
-                                        child: FadeInImage(
-                                          placeholder: const AssetImage(
-                                              'assets/loaders/loading.gif'),
-                                          width: double.infinity,
-                                          imageErrorBuilder:
-                                              (context, error, stackTrace) {
-                                            return Image.asset(
-                                              'assets/images/no-image.jpg',
-                                              width: 60,
-                                              height: 60,
-                                              fit: BoxFit.contain,
-                                            );
-                                          },
-                                          fadeInDuration:
-                                              const Duration(milliseconds: 300),
-                                          fit: BoxFit.contain,
-                                          image: NetworkImage(
-                                            'https://tapetestufan.mx/imagen/${Uri.encodeFull(galeria.pathima1)}',
-                                          ),
-                                        ),
-                                      ),
-                                      Padding(
-                                        padding: const EdgeInsets.all(8.0),
-                                        child: Text(
-                                          galeria.descripcio,
-                                          style: GoogleFonts.montserrat(
-                                            fontWeight: FontWeight.bold,
-                                            color: Theme.of(context).colorScheme.primary,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
+                                  Expanded(
+                                    child:
+                                        visibles.isEmpty && filtros.hayFiltros
+                                            ? const Center(
+                                                child: Padding(
+                                                  padding: EdgeInsets.all(24.0),
+                                                  child: Text(
+                                                    'Ningún modelo cumple con estos filtros.',
+                                                    textAlign: TextAlign.center,
+                                                  ),
+                                                ),
+                                              )
+                                            : _grid(context, visibles,
+                                                galeriaBloc.isSearching),
                                   ),
-                                ),
+                                ],
                               );
                             },
                           ),
