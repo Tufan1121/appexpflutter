@@ -1,12 +1,16 @@
 import 'package:appexpflutter_update/config/theme/app_theme.dart';
 import 'package:appexpflutter_update/features/galeria/presentation/blocs/detalle_galeria/detalle_galeria_bloc.dart';
+import 'package:appexpflutter_update/features/galeria/presentation/blocs/filtros_galeria/filtros_galeria_cubit.dart';
+import 'package:appexpflutter_update/features/galeria/presentation/blocs/filtros_galeria/indice_filtros.dart';
 import 'package:appexpflutter_update/features/galeria/presentation/blocs/galeria/galeria_bloc.dart';
 import 'package:appexpflutter_update/features/galeria/presentation/screens/galeria_detail_screen.dart';
+import 'package:appexpflutter_update/features/galeria/presentation/screens/widgets/filtros_galeria_bar.dart';
 import 'package:appexpflutter_update/features/galeria/presentation/screens/widgets/search_gallery.dart';
 import 'package:appexpflutter_update/features/shared/widgets/background_painter.dart';
 import 'package:appexpflutter_update/features/shared/widgets/loading_indicator.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:appexpflutter_update/features/galeria/domain/entities/galeria_entity.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -23,9 +27,39 @@ class _GaleriaScreenState extends State<GaleriaScreen> {
   bool _isLoadingMore = false; // Control del indicador de carga adicional
   bool _hasMoreData = true; // Indica si hay más datos por cargar
 
+  // Resultado de los filtros: solo se recalcula si cambia la lista o lo elegido
+  List<GaleriaEntity>? _filtradoDe;
+  FiltrosGaleriaState? _filtradoCon;
+  List<GaleriaEntity> _filtrado = const [];
+  OpcionesFiltros _opciones = const OpcionesFiltros();
+
+  List<GaleriaEntity> _aplicarFiltros(
+      List<GaleriaEntity> galeria, FiltrosGaleriaState filtros) {
+    if (identical(galeria, _filtradoDe) && filtros == _filtradoCon) {
+      return _filtrado;
+    }
+    final indice = filtros.indice;
+    _opciones =
+        indice == null ? const OpcionesFiltros() : indice.opciones(galeria);
+    _filtrado = indice == null
+        ? galeria
+        : indice.aplicar(galeria,
+            color: filtros.color,
+            tamano: filtros.tamano,
+            estilos: filtros.estilos,
+            texto: filtros.texto);
+    _filtradoDe = galeria;
+    _filtradoCon = filtros;
+    return _filtrado;
+  }
+
   @override
   void initState() {
     super.initState();
+    // Filtros Color, Estilo y Tamaño: se entra sin ninguno puesto
+    context.read<FiltrosGaleriaCubit>()
+      ..reiniciar()
+      ..cargar();
     // Carga inicial de datos
     _fetchData();
 
@@ -38,7 +72,8 @@ class _GaleriaScreenState extends State<GaleriaScreen> {
               _scrollController.position.maxScrollExtent &&
           !_isLoadingMore &&
           _hasMoreData &&
-          !galeriaBloc.isSearching) {
+          !galeriaBloc.isSearching &&
+          !context.read<FiltrosGaleriaCubit>().state.filtrando) {
         _fetchData();
       }
     });
@@ -142,7 +177,47 @@ class _GaleriaScreenState extends State<GaleriaScreen> {
                         }
 
                         return Expanded(
-                          child: LayoutBuilder(
+                          child: BlocConsumer<FiltrosGaleriaCubit,
+                              FiltrosGaleriaState>(
+                            // Al cambiar lo elegido, la lista vuelve arriba
+                            listenWhen: (a, b) =>
+                                a.color != b.color ||
+                                a.tamano != b.tamano ||
+                                a.estilos != b.estilos ||
+                                a.texto != b.texto,
+                            listener: (context, _) {
+                              if (_scrollController.hasClients) {
+                                _scrollController.jumpTo(0);
+                              }
+                            },
+                            builder: (context, filtros) {
+                              final visibles =
+                                  _aplicarFiltros(state.galeria, filtros);
+                              return Column(
+                                children: [
+                                  FiltrosGaleriaBar(
+                                    filtros: filtros,
+                                    opciones: _opciones,
+                                    resultados: visibles.length,
+                                  ),
+                                  Expanded(
+                                    child: visibles.isEmpty &&
+                                            (filtros.filtrando ||
+                                                galeriaBloc.isSearching)
+                                        ? Center(
+                                            child: Padding(
+                                              padding:
+                                                  const EdgeInsets.all(24.0),
+                                              child: Text(
+                                                filtros.hayFiltros
+                                                    ? 'Ningún modelo cumple con estos filtros.'
+                                                    : 'No se encontraron resultados.',
+                                                textAlign: TextAlign.center,
+                                                style: const TextStyle(color: Colors.white),
+                                              ),
+                                            ),
+                                          )
+                                        : LayoutBuilder(
                             builder: (context, constraints) {
                               final w = constraints.maxWidth;
                               // 5 cols ≥1500 px, 4 ≥1200, 3 ≥800, 2 < 800
@@ -177,12 +252,12 @@ class _GaleriaScreenState extends State<GaleriaScreen> {
                               childAspectRatio: childAspectRatio,
                             ),
                             padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 8.0),
-                            itemCount: state.galeria.length +
+                            itemCount: visibles.length +
                                 (_isLoadingMore && !galeriaBloc.isSearching
                                     ? 1
                                     : 0), // Mostrar indicador de carga si es necesario
                             itemBuilder: (context, index) {
-                              if (index == state.galeria.length &&
+                              if (index == visibles.length &&
                                   _isLoadingMore &&
                                   !galeriaBloc.isSearching) {
                                 // Mostrar CircularProgressIndicator al final si está cargando más datos
@@ -191,7 +266,7 @@ class _GaleriaScreenState extends State<GaleriaScreen> {
                                 );
                               }
 
-                              final galeria = state.galeria[index];
+                              final galeria = visibles[index];
                               return GestureDetector(
                                 onTap: () async {
                                   final user =
@@ -267,6 +342,11 @@ class _GaleriaScreenState extends State<GaleriaScreen> {
                             },
                           ),
                                 ),
+                              );
+                            },
+                          ),
+                                  ),
+                                ],
                               );
                             },
                           ),

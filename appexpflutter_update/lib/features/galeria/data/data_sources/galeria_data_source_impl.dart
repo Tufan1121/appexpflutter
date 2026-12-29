@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:api_client/api_client.dart';
 import 'package:appexpflutter_update/features/galeria/data/data_sources/galeria_data_source.dart';
+import 'package:appexpflutter_update/features/galeria/data/model/galeria_filtros_model.dart';
 import 'package:appexpflutter_update/features/galeria/data/model/galeria_model.dart';
 import 'package:appexpflutter_update/features/galeria/data/model/medidas_model.dart';
 import 'package:appexpflutter_update/features/galeria/data/model/producto_inv_model.dart';
@@ -66,7 +67,9 @@ class GaleriaDataSourceImpl implements GaleriaDataSource {
             },
           ));
       final List<dynamic> jsonList = result.data;
+      // Sin coincidencias el servidor manda [{"galeria": "No hay resultados"}]
       final galeria = jsonList
+          .where((json) => json is Map && json['descripcio'] != null)
           .map(
             (json) => GaleriaModel.fromJson(json),
           )
@@ -75,6 +78,19 @@ class GaleriaDataSourceImpl implements GaleriaDataSource {
     } catch (_) {
       rethrow;
     }
+  }
+
+  @override
+  Future<GaleriaFiltrosModel> getgalleryfiltros() async {
+    final token = await storage.read(key: 'accessToken');
+    final result = await _dioClient.post('/getgalleryfiltros',
+        options: Options(
+          headers: {
+            'Authorization': 'Bearer $token',
+          },
+        ));
+    return GaleriaFiltrosModel.fromJson(
+        Map<String, dynamic>.from(result.data as Map));
   }
 
   @override

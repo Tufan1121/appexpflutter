@@ -119,6 +119,8 @@ Future<void> init() async {
         () => ReportesBloc(salesUsecase: injector()))
     ..registerLazySingleton<GaleriaBloc>(
         () => GaleriaBloc(galeriaUsecases: injector()))
+    ..registerLazySingleton<FiltrosGaleriaCubit>(
+        () => FiltrosGaleriaCubit(galeriaUsecases: injector()))
     ..registerLazySingleton<DetalleGaleriaBloc>(
         () => DetalleGaleriaBloc(galeriaUsecases: injector()))
     ..registerLazySingleton<DetalleProductoBloc>(

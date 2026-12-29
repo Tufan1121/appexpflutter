@@ -9,6 +9,7 @@ import 'package:appexpflutter_update/features/galeria/domain/repositories/galeri
 import 'package:appexpflutter_update/features/galeria/domain/usecase/galeria_usecases.dart';
 import 'package:appexpflutter_update/features/galeria/presentation/blocs/detalle_galeria/detalle_galeria_bloc.dart';
 import 'package:appexpflutter_update/features/galeria/presentation/blocs/detalle_producto/detalle_producto_bloc.dart';
+import 'package:appexpflutter_update/features/galeria/presentation/blocs/filtros_galeria/filtros_galeria_cubit.dart';
 import 'package:appexpflutter_update/features/galeria/presentation/blocs/galeria/galeria_bloc.dart';
 import 'package:appexpflutter_update/features/historial/data/data_sources/historial_data_source.dart';
 import 'package:appexpflutter_update/features/historial/data/data_sources/historial_data_source_impl.dart';

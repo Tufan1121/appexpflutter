@@ -1,5 +1,6 @@
 import 'package:api_client/exceptions/network_exception.dart';
 import 'package:appexpflutter_update/features/galeria/domain/entities/galeria_entity.dart';
+import 'package:appexpflutter_update/features/galeria/domain/entities/galeria_filtros_entity.dart';
 import 'package:appexpflutter_update/features/galeria/domain/entities/medidas_entity.dart';
 import 'package:appexpflutter_update/features/galeria/domain/entities/producto_entity.dart';
 import 'package:appexpflutter_update/features/galeria/domain/entities/producto_inv_entity.dart';
@@ -17,6 +18,11 @@ class GaleriaUsecase {
       {String? descripcion, int? regg}) async {
     return await _galeriaRepository.getgallery(
         descripcion: descripcion, regg: regg);
+  }
+
+  Future<Either<NetworkException, GaleriaFiltrosEntity>>
+      getgalleryfiltros() async {
+    return await _galeriaRepository.getgalleryfiltros();
   }
 
   Future<Either<NetworkException, List<ProductoGalEntity>>> getgallerypics(

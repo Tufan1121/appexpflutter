@@ -1,3 +1,4 @@
+import 'package:appexpflutter_update/features/galeria/presentation/blocs/filtros_galeria/filtros_galeria_cubit.dart';
 import 'package:appexpflutter_update/features/galeria/presentation/blocs/galeria/galeria_bloc.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -30,17 +31,35 @@ class SearchGallery extends HookWidget {
       };
     }, []);
 
+    // Con los datos de filtros se busca en la app sobre la lista completa
+    // (nombre, diseño y características como "lisos" o "floral rojo"), igual
+    // que la galería web. Sin ellos lo busca el servidor.
+    void buscar(String value) {
+      final texto = value.trim();
+      final bloc = context.read<GaleriaBloc>();
+      final filtros = context.read<FiltrosGaleriaCubit>();
+      if (filtros.state.indice != null) {
+        // Si lo cargado es el resultado de una búsqueda del servidor, se
+        // vuelve a pedir la lista completa
+        if (bloc.isSearching) {
+          bloc
+            ..add(ResetGaleriaEvent())
+            ..add(const GetGaleriaEvent(regg: 1));
+        }
+        filtros.buscarTexto(texto);
+      } else if (texto.isNotEmpty || bloc.isSearching) {
+        bloc.add(GetGaleriaEvent(descripcion: texto));
+      }
+    }
+
     void onSearchChanged(String value) {
       // Cancelar el timer anterior si existe
       debounceTimer.value?.cancel();
 
-      // Crear un nuevo timer con un delay de 500ms
-      debounceTimer.value = Timer(const Duration(milliseconds: 500), () {
-        if (value.trim().isEmpty) {
-          context.read<GaleriaBloc>().add(const GetGaleriaEvent());
-        } else {
-          context.read<GaleriaBloc>().add(GetGaleriaEvent(descripcion: value.trim()));
-        }
+      // Busca al dejar de teclear (medio segundo si va al servidor)
+      final local = context.read<FiltrosGaleriaCubit>().state.indice != null;
+      debounceTimer.value = Timer(Duration(milliseconds: local ? 250 : 500), () {
+        if (context.mounted) buscar(value);
       });
     }
 
@@ -75,11 +94,7 @@ class SearchGallery extends HookWidget {
                 onSubmitted: (value) {
                   // Cancelar el debounce y ejecutar inmediatamente
                   debounceTimer.value?.cancel();
-                  if (value.trim().isEmpty) {
-                    context.read<GaleriaBloc>().add(const GetGaleriaEvent());
-                  } else {
-                    context.read<GaleriaBloc>().add(GetGaleriaEvent(descripcion: value.trim()));
-                  }
+                  buscar(value);
                 },
                 decoration: InputDecoration(
                   prefixIcon: const Padding(
@@ -94,9 +109,7 @@ class SearchGallery extends HookWidget {
                           onPressed: () {
                             debounceTimer.value?.cancel();
                             controller.clear();
-                            context
-                                .read<GaleriaBloc>()
-                                .add(const GetGaleriaEvent());
+                            buscar('');
                           },
                           icon: const Icon(
                             Icons.clear,

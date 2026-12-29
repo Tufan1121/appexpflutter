@@ -2,6 +2,7 @@ import 'package:api_client/exceptions/custom_exceptions/not_found_expection.dart
 import 'package:api_client/exceptions/network_exception.dart';
 import 'package:appexpflutter_update/features/galeria/data/data_sources/galeria_data_source.dart';
 import 'package:appexpflutter_update/features/galeria/domain/entities/galeria_entity.dart';
+import 'package:appexpflutter_update/features/galeria/domain/entities/galeria_filtros_entity.dart';
 import 'package:appexpflutter_update/features/galeria/domain/entities/medidas_entity.dart';
 import 'package:appexpflutter_update/features/galeria/domain/entities/producto_entity.dart';
 import 'package:appexpflutter_update/features/galeria/domain/entities/producto_inv_entity.dart';
@@ -43,6 +44,21 @@ class GaleriaRepositoryImpl implements GaleriaRepository {
       // Mapear la lista de GaleriaModel a GaleriaEntity usando toEntity()
       final galeriaEntity = result.map((model) => model.toEntity()).toList();
       return Right(galeriaEntity);
+    } on NotFoundException catch (e) {
+      return Left(NetworkException.customMessage(e.message));
+    } on DioException catch (e) {
+      return Left(NetworkException.fromDioError(e));
+    } catch (e) {
+      return Left(
+          NetworkException.customMessage('Ocurrió un error inesperado. '));
+    }
+  }
+
+  @override
+  Future<Either<NetworkException, GaleriaFiltrosEntity>>
+      getgalleryfiltros() async {
+    try {
+      return Right(await galeriaDataSource.getgalleryfiltros());
     } on NotFoundException catch (e) {
       return Left(NetworkException.customMessage(e.message));
     } on DioException catch (e) {
