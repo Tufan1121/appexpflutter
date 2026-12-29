@@ -1,5 +1,6 @@
+import 'dart:async';
+
 import 'package:appexpflutter_update/features/galeria/presentation/blocs/filtros_galeria/filtros_galeria_cubit.dart';
-import 'package:appexpflutter_update/features/galeria/presentation/blocs/filtros_galeria/indice_filtros.dart';
 import 'package:appexpflutter_update/features/galeria/presentation/blocs/galeria/galeria_bloc.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -23,25 +24,43 @@ class SearchGallery extends HookWidget {
       return null;
     }, [controller]);
 
-    // Lo escrito con características ("lisos", "floral rojo") se busca en la
-    // app sobre la lista completa; lo demás lo sigue buscando el servidor
-    // por nombre de colección.
+    // Con los datos de filtros se busca en la app sobre la lista completa
+    // (nombre, diseño y características como "lisos" o "floral rojo"), igual
+    // que la galería web. Sin ellos lo busca el servidor por nombre de
+    // colección.
     void buscar(String value) {
       final texto = value.trim();
       final bloc = context.read<GaleriaBloc>();
       final filtros = context.read<FiltrosGaleriaCubit>();
-      if (texto.isNotEmpty &&
-          filtros.state.indice != null &&
-          IndiceFiltros.entiende(texto)) {
-        // Si lo cargado es el resultado de otra búsqueda, se pide todo
-        if (bloc.isSearching) bloc.add(const GetGaleriaEvent());
-        filtros.buscarTexto(texto);
-      } else {
-        filtros.buscarTexto('');
-        if (texto.isNotEmpty || bloc.isSearching) {
-          bloc.add(GetGaleriaEvent(descripcion: texto));
+      if (filtros.state.indice != null) {
+        // Si lo cargado es el resultado de una búsqueda del servidor, se
+        // vuelve a pedir la lista completa
+        if (bloc.isSearching) {
+          bloc
+            ..add(ResetGaleriaEvent())
+            ..add(const GetGaleriaEvent(regg: 1));
         }
+        filtros.buscarTexto(texto);
+      } else if (texto.isNotEmpty || bloc.isSearching) {
+        bloc.add(GetGaleriaEvent(descripcion: texto));
       }
+    }
+
+    // Los resultados salen al escribir, sin Enter: se espera a que deje de
+    // teclear (más tiempo si la búsqueda va al servidor)
+    final espera = useRef<Timer?>(null);
+    useEffect(() => () => espera.value?.cancel(), const []);
+    void alEscribir(String value) {
+      espera.value?.cancel();
+      final local = context.read<FiltrosGaleriaCubit>().state.indice != null;
+      espera.value = Timer(Duration(milliseconds: local ? 250 : 600), () {
+        if (context.mounted) buscar(value);
+      });
+    }
+
+    void buscarYa(String value) {
+      espera.value?.cancel();
+      buscar(value);
     }
 
     return Padding(
@@ -71,7 +90,8 @@ class SearchGallery extends HookWidget {
                 ),
                 obscureText: false,
                 keyboardType: TextInputType.text,
-                onSubmitted: buscar,
+                onChanged: alEscribir,
+                onSubmitted: buscarYa,
                 decoration: InputDecoration(
                   prefixIcon: Padding(
                     padding: const EdgeInsets.all(10.0),
@@ -84,7 +104,7 @@ class SearchGallery extends HookWidget {
                       ? IconButton(
                           onPressed: () {
                             controller.clear();
-                            buscar('');
+                            buscarYa('');
                           },
                           icon: const Icon(
                             Icons.clear,
